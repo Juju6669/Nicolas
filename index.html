@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cadeau de Noël</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #0f2622;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #stage {
+      width: 100vw;
+      max-width: 900px;
+      aspect-ratio: 900 / 600;
+      max-height: 100vh;
+      position: relative;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #173B35;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="scene" width="900" height="600"></canvas>
+  </div>
+
+  <script>
+    const LARGEUR = 900;
+    const HAUTEUR = 600;
+    const centreX = LARGEUR / 2;
+    const centreY = 350;
+
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+
+    // Image de fond
+    let fondCharge = false;
+    const fondImg = new Image();
+    fondImg.onload = function () {
+      fondCharge = true;
+    };
+    fondImg.onerror = function () {
+      fondCharge = false;
+    };
+    fondImg.src = "image.jpg";
+
+    // Étoiles jaunes à 5 branches
+    const etoilesJaunes5 = [];
+
+    function tracerEtoile5(cx, cy, rExt) {
+      const rInt = rExt * 0.45;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const angle = -Math.PI / 2 + i * (Math.PI / 5);
+        const r = i % 2 === 0 ? rExt : rInt;
+        const px = cx + r * Math.cos(angle);
+        const py = cy + r * Math.sin(angle);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "#FFFF00";
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "#FFD700";
+      ctx.stroke();
+    }
+
+    for (let x = 50; x < LARGEUR - 30; x += 80) {
+      for (let y = 50; y < HAUTEUR - 30; y += 80) {
+        if (Math.abs(x - centreX) < 120 && y > centreY - 85 && y < centreY + 135) {
+          continue;
+        }
+        if (Math.abs(x - centreX) < 180 && Math.abs(y - (centreY - 190)) < 45) {
+          continue;
+        }
+        const rBase = 7.0 + Math.random() * 4.0;
+        etoilesJaunes5.push({
+          x: x,
+          y: y,
+          rBase: rBase,
+          rCourant: rBase,
+          phase: Math.random() * 2 * Math.PI,
+          vitesse: 0.05 + Math.random() * 0.05
+        });
+      }
+    }
+
+    // Éclats brillants (4 branches)
+    const eclatsBrillants = [];
+    const couleursBrillantes = ["#FFFFFF", "#FFFAC8", "#FFFF00"];
+
+    function creerEclat() {
+      for (let k = 0; k < 30; k++) {
+        const x = 30 + Math.random() * (LARGEUR - 60);
+        const y = 30 + Math.random() * (HAUTEUR - 60);
+
+        if (Math.abs(x - centreX) < 120 && y > centreY - 85 && y < centreY + 135) {
+          continue;
+        }
+        if (Math.abs(x - centreX) < 180 && Math.abs(y - (centreY - 190)) < 45) {
+          continue;
+        }
+
+        const taille = 4.0 + Math.random() * 5.0;
+        const couleur = couleursBrillantes[Math.floor(Math.random() * couleursBrillantes.length)];
+        eclatsBrillants.push({
+          x: x,
+          y: y,
+          taille: taille,
+          tCourant: 0.5,
+          couleur: couleur,
+          etape: 0,
+          duree: 14 + Math.floor(Math.random() * 11)
+        });
+      }
+    }
+
+    function tracerEclat4(x, y, t, couleur) {
+      const pts = [
+        [x, y - t * 1.6],
+        [x + t * 0.35, y - t * 0.35],
+        [x + t * 1.6, y],
+        [x + t * 0.35, y + t * 0.35],
+        [x, y + t * 1.6],
+        [x - t * 0.35, y + t * 0.35],
+        [x - t * 1.6, y],
+        [x - t * 0.35, y - t * 0.35]
+      ];
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const px = pts[i][0];
+        const py = pts[i][1];
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = couleur;
+      ctx.fill();
+    }
+
+    // Flocons de neige
+    const symboles = ["*", "+",".", "x"];
+    const flocons = [];
+
+    for (let i = 0; i < 120; i++) {
+      flocons.push({
+        x: Math.random() * LARGEUR,
+        y: Math.random() * HAUTEUR,
+        taille: 10 + Math.floor(Math.random() * 8),
+        texte: symboles[Math.floor(Math.random() * symboles.length)],
+        vitesse: 1 + Math.random() * 2,
+        vent: -0.7 + Math.random() * 1.4
+      });
+    }
+
+    // Guirlande en haut
+    const couleursGuirlande = ["#FF3333", "#FFD700", "#00D084", "#42A5F5", "#FF69B4"];
+    const ampoulesGuirlande = [];
+
+    let idxAmpoule = 0;
+    for (let x = 35; x < LARGEUR - 25; x += 50) {
+      const y = 22 + 12 * Math.abs(Math.sin((x * Math.PI) / 150));
+      const couleur = couleursGuirlande[idxAmpoule % couleursGuirlande.length];
+      idxAmpoule += 1;
+      ampoulesGuirlande.push({
+        x: x,
+        y: y,
+        couleur: couleur,
+        etat: couleur
+      });
+    }
+
+    setInterval(function () {
+      for (let i = 0; i < ampoulesGuirlande.length; i++) {
+        const ampoule = ampoulesGuirlande[i];
+        ampoule.etat = Math.random() < 0.35 ? "#555555" : ampoule.couleur;
+      }
+    }, 500);
+
+    // Cadeau et confettis
+    let cadeauOuvert = false;
+    let offsetCouvercleY = 0;
+    let etapesOuverture = 0;
+    let confettisLances = false;
+    let messageJoyeux = false;
+    const confettis = [];
+    const couleursConfettis = [
+      "#FF3333", "#FFD700", "#00D084",
+      "#FFFFFF", "#FF69B4", "#42A5F5",
+      "#FF8C00"
+    ];
+
+    function lancerConfettis() {
+      for (let i = 0; i < 120; i++) {
+        const x = centreX + (-25 + Math.random() * 50);
+        const y = centreY + 20;
+        const taille = 4 + Math.random() * 4;
+        confettis.push({
+          x: x,
+          y: y,
+          largeur: taille,
+          hauteur: taille * 1.5,
+          couleur: couleursConfettis[Math.floor(Math.random() * couleursConfettis.length)],
+          vx: -5 + Math.random() * 10,
+          vy: -9 + Math.random() * 6,
+          gravite: 0.18,
+          vie: 55 + Math.floor(Math.random() * 46)
+        });
+      }
+    }
+
+    function ouvrirCadeau() {
+      if (cadeauOuvert) return;
+      cadeauOuvert = true;
+      etapesOuverture = 12;
+    }
+
+    function estSurCadeau(px, py) {
+      return (
+        px >= centreX - 75 &&
+        px <= centreX + 75 &&
+        py >= centreY - 50 + offsetCouvercleY &&
+        py <= centreY + 100
+      );
+    }
+
+    function obtenirCoordonneesCanvas(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = LARGEUR / rect.width;
+      const scaleY = HAUTEUR / rect.height;
+      return {
+        x: (clientX - rect.left) * scaleX,
+        y: (clientY - rect.top) * scaleY
+      };
+    }
+
+    canvas.addEventListener("pointerdown", function (e) {
+      const pt = obtenirCoordonneesCanvas(e.clientX, e.clientY);
+      if (estSurCadeau(pt.x, pt.y)) {
+        ouvrirCadeau();
+      }
+    });
+
+    canvas.addEventListener("pointermove", function (e) {
+      const pt = obtenirCoordonneesCanvas(e.clientX, e.clientY);
+      canvas.style.cursor = !cadeauOuvert && estSurCadeau(pt.x, pt.y) ? "pointer" : "default";
+    });
+
+    function dessinerCadeau() {
+      ctx.fillStyle = "#D71935";
+      ctx.strokeStyle = "white";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.rect(centreX - 65, centreY, 130, 100);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#FFD700";
+      ctx.fillRect(centreX - 12, centreY, 24, 100);
+      ctx.fillRect(centreX - 65, centreY + 35, 130, 17);
+
+      const dy = offsetCouvercleY;
+
+      ctx.fillStyle = "#B71C2C";
+      ctx.strokeStyle = "white";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.rect(centreX - 75, centreY - 15 + dy, 150, 27);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#FFD700";
+      ctx.strokeStyle = "white";
+      ctx.lineWidth = 1;
+
+      ctx.beginPath();
+      ctx.ellipse(centreX - 19, centreY - 29 + dy, 16, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(centreX + 19, centreY - 29 + dy, 16, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(centreX, centreY - 25 + dy, 9, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    function dessinerGuirlande() {
+      ctx.beginPath();
+      for (let x = 0; x <= LARGEUR; x += 10) {
+        const y = 22 + 12 * Math.abs(Math.sin((x * Math.PI) / 150));
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = "#222222";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      for (let i = 0; i < ampoulesGuirlande.length; i++) {
+        const ampoule = ampoulesGuirlande[i];
+        ctx.fillStyle = "#333333";
+        ctx.fillRect(ampoule.x - 3, ampoule.y, 6, 6);
+
+        ctx.beginPath();
+        ctx.ellipse(ampoule.x, ampoule.y + 15, 8, 9, 0, 0, Math.PI * 2);
+        ctx.fillStyle = ampoule.etat;
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = "#222222";
+        ctx.stroke();
+      }
+    }
+
+    function mettreAJour() {
+      for (let i = 0; i < etoilesJaunes5.length; i++) {
+        const etoile = etoilesJaunes5[i];
+        etoile.phase += etoile.vitesse;
+        const echelle = 0.65 + 0.55 * (0.5 + 0.5 * Math.sin(etoile.phase));
+        etoile.rCourant = Math.max(3.0, etoile.rBase * echelle);
+      }
+
+      if (eclatsBrillants.length < 25) {
+        creerEclat();
+      }
+      for (let i = eclatsBrillants.length - 1; i >= 0; i--) {
+        const e = eclatsBrillants[i];
+        e.etape += 1;
+        const prog = e.etape / e.duree;
+        if (prog >= 1.0) {
+          eclatsBrillants.splice(i, 1);
+        } else {
+          const intensite = Math.sin(prog * Math.PI);
+          e.tCourant = Math.max(0.5, e.taille * intensite);
+        }
+      }
+
+      for (let i = 0; i < flocons.length; i++) {
+        const flocon = flocons[i];
+        flocon.x += flocon.vent;
+        flocon.y += flocon.vitesse;
+        if (flocon.y > HAUTEUR + 10) {
+          flocon.x = Math.random() * LARGEUR;
+          flocon.y = -10;
+        }
+        if (flocon.x > LARGEUR + 10) flocon.x = 0;
+        else if (flocon.x < -10) flocon.x = LARGEUR;
+      }
+
+      if (etapesOuverture > 0) {
+        offsetCouvercleY -= 4;
+        etapesOuverture -= 1;
+        if (etapesOuverture === 0 && !confettisLances) {
+          confettisLances = true;
+          messageJoyeux = true;
+          lancerConfettis();
+        }
+      }
+
+      for (let i = confettis.length - 1; i >= 0; i--) {
+        const c = confettis[i];
+        c.vy += c.gravite;
+        c.vie -= 1;
+        c.x += c.vx;
+        c.y += c.vy;
+        if (c.vie <= 0) {
+          confettis.splice(i, 1);
+        }
+      }
+    }
+
+    function dessiner() {
+      ctx.clearRect(0, 0, LARGEUR, HAUTEUR);
+      ctx.fillStyle = "#173B35";
+      ctx.fillRect(0, 0, LARGEUR, HAUTEUR);
+
+      if (fondCharge) {
+        ctx.drawImage(fondImg, 0, 0, LARGEUR, HAUTEUR);
+      }
+
+      for (let i = 0; i < etoilesJaunes5.length; i++) {
+        const etoile = etoilesJaunes5[i];
+        tracerEtoile5(etoile.x, etoile.y, etoile.rCourant);
+      }
+
+      for (let i = 0; i < eclatsBrillants.length; i++) {
+        const e = eclatsBrillants[i];
+        tracerEclat4(e.x, e.y, e.tCourant, e.couleur);
+      }
+
+      dessinerCadeau();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      if (messageJoyeux) {
+        ctx.font = "bold 26px Arial";
+        ctx.fillStyle = "#FFD700";
+        ctx.fillText("Joyeux Noël Nicolas !", centreX, centreY - 190);
+      } else {
+        ctx.font = "bold 20px Arial";
+        ctx.fillStyle = "white";
+        ctx.fillText("Clique sur le cadeau.", centreX, centreY - 190);
+      }
+
+      for (let i = 0; i < flocons.length; i++) {
+        const flocon = flocons[i];
+        ctx.font = "bold " + flocon.taille + "px Arial, sans-serif";
+        ctx.fillStyle = "white";
+        ctx.fillText(flocon.texte, flocon.x, flocon.y);
+      }
+
+      dessinerGuirlande();
+
+      for (let i = 0; i < confettis.length; i++) {
+        const c = confettis[i];
+        ctx.fillStyle = c.couleur;
+        ctx.fillRect(c.x, c.y, c.largeur, c.hauteur);
+      }
+    }
+
+    function boucle() {
+      mettreAJour();
+      dessiner();
+      requestAnimationFrame(boucle);
+    }
+
+    boucle();
+  </script>
+</body>
+</html>
